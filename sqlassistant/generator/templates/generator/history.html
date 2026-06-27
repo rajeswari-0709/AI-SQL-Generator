@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Query History — AI SQL Generator</title>
+    <style>
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        :root{--bg:#f0f4f8;--surface:#fff;--surface2:#f8fafc;--border:#e2e8f0;--text:#1a202c;--text-muted:#718096;--primary:#6366f1;--primary-dark:#4f46e5;--success:#10b981;--danger:#ef4444;--radius:12px;--shadow:0 4px 6px -1px rgba(0,0,0,.08)}
+        [data-theme="dark"]{--bg:#0f172a;--surface:#1e293b;--surface2:#162032;--border:#334155;--text:#f1f5f9;--text-muted:#94a3b8}
+        body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+        nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+        .nav-brand{font-size:1.25rem;font-weight:700;color:var(--primary);display:flex;align-items:center;gap:.5rem;text-decoration:none}
+        .nav-links{display:flex;gap:1.5rem;align-items:center}
+        .nav-links a{color:var(--text-muted);text-decoration:none;font-size:.9rem;font-weight:500}
+        .nav-links a:hover{color:var(--primary)}
+        #themeToggle{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.4rem .8rem;cursor:pointer;color:var(--text);font-size:.85rem}
+        .container{max-width:1000px;margin:0 auto;padding:2rem 1.5rem}
+        h2{font-size:1.5rem;font-weight:700;margin-bottom:1.5rem}
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+        table{width:100%;border-collapse:collapse;font-size:.88rem}
+        thead{background:var(--surface2)}
+        th{padding:.65rem 1rem;text-align:left;font-weight:600;color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid var(--border)}
+        td{padding:.7rem 1rem;border-bottom:1px solid var(--border);vertical-align:top}
+        tr:last-child td{border-bottom:none}
+        tr:hover td{background:var(--surface2)}
+        .q-text{font-weight:500;color:var(--text);max-width:280px}
+        .sql-snippet{font-family:monospace;font-size:.78rem;color:var(--text-muted);background:var(--surface2);padding:.2rem .4rem;border-radius:4px;max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;margin-top:.2rem}
+        .badge{display:inline-flex;align-items:center;gap:.25rem;padding:.18rem .55rem;border-radius:20px;font-size:.75rem;font-weight:600}
+        .badge-green{background:#d1fae5;color:#065f46}
+        .badge-red{background:#fee2e2;color:#7f1d1d}
+        [data-theme="dark"] .badge-green{background:#064e3b;color:#6ee7b7}
+        [data-theme="dark"] .badge-red{background:#7f1d1d;color:#fca5a5}
+        .export-link{color:var(--primary);text-decoration:none;font-size:.82rem}
+        .export-link:hover{text-decoration:underline}
+        .empty{text-align:center;padding:3rem;color:var(--text-muted)}
+    </style>
+</head>
+<body>
+<nav>
+    <a href="/" class="nav-brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+        AI SQL Generator
+    </a>
+    <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/history/">History</a>
+        <a href="/dashboard/">Dashboard</a>
+        <button id="themeToggle" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+</nav>
+
+<div class="container">
+    <h2>🕐 Query History</h2>
+
+    {% if history %}
+    <div class="card">
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Question / SQL</th>
+                    <th>Status</th>
+                    <th>Rows</th>
+                    <th>Time (s)</th>
+                    <th>Date</th>
+                    <th>Export</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in history %}
+                <tr>
+                    <td style="color:var(--text-muted);">{{ entry.id }}</td>
+                    <td>
+                        <div class="q-text">{{ entry.question|truncatechars:60 }}</div>
+                        <span class="sql-snippet">{{ entry.generated_sql|truncatechars:80 }}</span>
+                    </td>
+                    <td>
+                        {% if entry.is_successful %}
+                            <span class="badge badge-green">✓ Success</span>
+                        {% else %}
+                            <span class="badge badge-red">✗ Failed</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ entry.row_count }}</td>
+                    <td>{{ entry.execution_time }}</td>
+                    <td style="white-space:nowrap;color:var(--text-muted);font-size:.82rem;">{{ entry.created_at|date:"M d Y, H:i" }}</td>
+                    <td>
+                        {% if entry.is_successful %}
+                            <a href="/export/{{ entry.id }}/" class="export-link">⬇️ CSV</a>
+                        {% else %}
+                            <span style="color:var(--text-muted);font-size:.8rem;">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="card empty">
+            <p style="font-size:2rem;margin-bottom:.5rem;">📭</p>
+            <p>No query history yet. <a href="/" style="color:var(--primary);">Run your first query →</a></p>
+        </div>
+    {% endif %}
+</div>
+
+<script>
+function toggleTheme(){const h=document.documentElement;const d=h.getAttribute('data-theme')==='dark';h.setAttribute('data-theme',d?'light':'dark');document.getElementById('themeToggle').textContent=d?'🌙 Dark':'☀️ Light';localStorage.setItem('theme',d?'light':'dark')}
+(function(){const s=localStorage.getItem('theme');if(s==='dark'){document.documentElement.setAttribute('data-theme','dark');document.getElementById('themeToggle').textContent='☀️ Light'}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI SQL Generator</title>
+    {% load static %}
+    <style>
+        /* ── Reset & Variables ── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #f0f4f8;
+            --surface: #ffffff;
+            --surface2: #f8fafc;
+            --border: #e2e8f0;
+            --text: #1a202c;
+            --text-muted: #718096;
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #e0e7ff;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --sql-bg: #1e1e2e;
+            --sql-text: #cdd6f4;
+            --radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,.08), 0 2px 4px -1px rgba(0,0,0,.05);
+            --shadow-lg: 0 10px 25px -5px rgba(0,0,0,.12);
+        }
+
+        [data-theme="dark"] {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface2: #162032;
+            --border: #334155;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --primary-light: #312e81;
+            --sql-bg: #0d0d1a;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            transition: background .3s, color .3s;
+        }
+
+        /* ── Nav ── */
+        nav {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 60px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+        .nav-brand {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+            text-decoration: none;
+        }
+        .nav-links { display: flex; gap: 1.5rem; align-items: center; }
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: .9rem;
+            font-weight: 500;
+            transition: color .2s;
+        }
+        .nav-links a:hover { color: var(--primary); }
+        #themeToggle {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: .4rem .8rem;
+            cursor: pointer;
+            color: var(--text);
+            font-size: .85rem;
+            transition: all .2s;
+        }
+        #themeToggle:hover { border-color: var(--primary); }
+
+        /* ── Layout ── */
+        .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+        .hero { text-align: center; margin-bottom: 2rem; }
+        .hero h1 { font-size: 2.2rem; font-weight: 800; color: var(--text); margin-bottom: .5rem; }
+        .hero h1 span { color: var(--primary); }
+        .hero p { color: var(--text-muted); font-size: 1.05rem; }
+
+        /* ── Card ── */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+        }
+        .card + .card { margin-top: 1.5rem; }
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+        }
+
+        /* ── Query Input ── */
+        .input-row { display: flex; gap: .75rem; align-items: flex-end; }
+        #questionInput {
+            flex: 1;
+            padding: .85rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            color: var(--text);
+            font-size: 1rem;
+            transition: border-color .2s, box-shadow .2s;
+            outline: none;
+        }
+        #questionInput:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+        }
+        #questionInput::placeholder { color: var(--text-muted); }
+
+        .btn {
+            padding: .85rem 1.5rem;
+            border: none;
+            border-radius: 10px;
+            font-size: .95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+            white-space: nowrap;
+        }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+        .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; transform: none; }
+        .btn-sm {
+            padding: .4rem .8rem;
+            font-size: .8rem;
+            border-radius: 7px;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+
+        /* ── Example chips ── */
+        .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+        .chip {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: .3rem .85rem;
+            font-size: .82rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .chip:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+
+        /* ── Voice button ── */
+        #voiceBtn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            background: var(--surface);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all .2s;
+            color: var(--text-muted);
+        }
+        #voiceBtn:hover { border-color: var(--primary); color: var(--primary); }
+        #voiceBtn.listening { border-color: var(--danger); color: var(--danger); animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+        /* ── Loading ── */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── SQL Display ── */
+        .sql-box {
+            background: var(--sql-bg);
+            border-radius: 10px;
+            padding: 1.25rem;
+            font-family: 'Courier New', 'Fira Code', monospace;
+            font-size: .9rem;
+            color: var(--sql-text);
+            white-space: pre-wrap;
+            word-break: break-word;
+            position: relative;
+            margin-bottom: 1rem;
+        }
+        .sql-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+
+        /* ── Results Table ── */
+        .table-wrapper { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+        thead { background: var(--surface2); }
+        th {
+            padding: .65rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: .8rem;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            border-bottom: 2px solid var(--border);
+        }
+        td { padding: .6rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: var(--surface2); }
+        .null-val { color: var(--text-muted); font-style: italic; font-size: .82rem; }
+
+        /* ── Meta badges ── */
+        .meta-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .badge {
+            display: flex;
+            align-items: center;
+            gap: .35rem;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: .3rem .75rem;
+            font-size: .8rem;
+            color: var(--text-muted);
+        }
+        .badge .dot { width: 7px; height: 7px; border-radius: 50%; }
+        .dot-green { background: var(--success); }
+        .dot-yellow { background: var(--warning); }
+
+        /* ── Explanation box ── */
+        .explain-box {
+            background: linear-gradient(135deg, var(--primary-light) 0%, var(--surface2) 100%);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            font-size: .9rem;
+            color: var(--text);
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+        .explain-box strong { color: var(--primary); }
+
+        /* ── Optimization tips ── */
+        .tip-list { list-style: none; }
+        .tip-list li {
+            display: flex;
+            gap: .5rem;
+            padding: .5rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: .88rem;
+            color: var(--text);
+        }
+        .tip-list li:last-child { border-bottom: none; }
+        .tip-list .icon { color: var(--warning); }
+
+        /* ── Error ── */
+        .error-box {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            color: #b91c1c;
+            font-size: .9rem;
+        }
+        [data-theme="dark"] .error-box { background: #1f0a0a; border-color: #7f1d1d; color: #fca5a5; }
+
+        /* ── History sidebar ── */
+        .layout-split { display: grid; grid-template-columns: 1fr 280px; gap: 1.5rem; align-items: start; }
+        @media (max-width: 768px) { .layout-split { grid-template-columns: 1fr; } .input-row { flex-direction: column; } }
+
+        .history-item {
+            padding: .65rem .75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background .15s;
+            border-bottom: 1px solid var(--border);
+        }
+        .history-item:hover { background: var(--surface2); }
+        .history-item:last-child { border-bottom: none; }
+        .history-q { font-size: .85rem; color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .history-meta { font-size: .75rem; color: var(--text-muted); margin-top: .2rem; }
+
+        /* ── Schema modal ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.5);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 2rem;
+            max-width: 700px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .modal-title { font-size: 1.2rem; font-weight: 700; }
+        .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+
+        /* ── Hidden ── */
+        .hidden { display: none !important; }
+
+        /* ── Difficulty badge ── */
+        .difficulty { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; font-weight: 600; padding: .2rem .6rem; border-radius: 20px; }
+        .diff-easy { background: #d1fae5; color: #065f46; }
+        .diff-medium { background: #fef3c7; color: #78350f; }
+        .diff-hard { background: #fee2e2; color: #7f1d1d; }
+        [data-theme="dark"] .diff-easy { background: #064e3b; color: #6ee7b7; }
+        [data-theme="dark"] .diff-medium { background: #78350f; color: #fcd34d; }
+        [data-theme="dark"] .diff-hard { background: #7f1d1d; color: #fca5a5; }
+    </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+    <a href="/" class="nav-brand">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+        AI SQL Generator
+    </a>
+    <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/history/">History</a>
+        <a href="/dashboard/">Dashboard</a>
+        <button id="themeToggle" onclick="toggleTheme()">🌙 Dark</button>
+    </div>
+</nav>
+
+<!-- Schema Modal -->
+<div class="modal-overlay" id="schemaModal">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="modal-title">📊 Database Schema (ER View)</span>
+            <button class="close-btn" onclick="closeSchema()">✕</button>
+        </div>
+        <div id="schemaContent">Loading schema...</div>
+    </div>
+</div>
+
+<!-- Main -->
+<div class="container">
+    <div class="hero">
+        <h1>Ask in <span>English</span>, Get SQL</h1>
+        <p>Type any question about your CompanyDB data — AI converts it to SQL and shows results instantly.</p>
+    </div>
+
+    <div class="layout-split">
+        <!-- Left: Query Area -->
+        <div>
+            <!-- Input Card -->
+            <div class="card">
+                <div class="card-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+                    Ask a Question
+                </div>
+                <div class="input-row">
+                    <input
+                        type="text"
+                        id="questionInput"
+                        placeholder="e.g. Show top 5 customers by total spending"
+                        onkeydown="if(event.key==='Enter') generateSQL()"
+                    />
+                    <button id="voiceBtn" onclick="startVoice()" title="Voice Input">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                    </button>
+                    <button class="btn btn-primary" id="generateBtn" onclick="generateSQL()">
+                        <span id="btnText">Generate SQL</span>
+                        <div class="spinner hidden" id="btnSpinner"></div>
+                    </button>
+                </div>
+                <div class="chips">
+                    <span class="chip" onclick="setQ('Show all customers')">Show all customers</span>
+                    <span class="chip" onclick="setQ('Top 5 customers by total spending')">Top 5 customers</span>
+                    <span class="chip" onclick="setQ('Orders above 5000')">Orders above ₹5000</span>
+                    <span class="chip" onclick="setQ('Customers from Chennai')">Customers from Chennai</span>
+                    <span class="chip" onclick="setQ('Average order amount')">Average order amount</span>
+                    <span class="chip" onclick="setQ('Highest paid employees')">Highest paid employees</span>
+                    <span class="chip" onclick="setQ('Products in Electronics category')">Electronics products</span>
+                    <span class="chip" onclick="setQ('Customers who spent more than 10000 last month')">Big spenders last month</span>
+                </div>
+                <div style="margin-top:.75rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-outline" onclick="openSchema()">📊 View Schema</button>
+                </div>
+            </div>
+
+            <!-- Results Area (hidden until query runs) -->
+            <div id="resultsArea" class="hidden">
+                <!-- SQL Display -->
+                <div class="card" style="margin-top:1.5rem;">
+                    <div class="card-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                        Generated SQL
+                        <span id="difficultyBadge"></span>
+                    </div>
+                    <div class="sql-box" id="sqlBox"></div>
+                    <div class="meta-row" id="metaRow"></div>
+                    <div class="sql-actions">
+                        <button class="btn btn-sm btn-outline" onclick="copySql()">📋 Copy SQL</button>
+                        <button class="btn btn-sm btn-outline" onclick="explainSQL()">💡 Explain SQL</button>
+                        <button class="btn btn-sm btn-outline" onclick="optimizeSQL()">⚡ Optimize</button>
+                        <button class="btn btn-sm btn-outline" id="exportBtn" onclick="exportCSV()">⬇️ Export CSV</button>
+                    </div>
+
+                    <!-- Explanation -->
+                    <div id="explanationBox" class="explain-box hidden"></div>
+
+                    <!-- Optimization -->
+                    <div id="optimizationBox" class="hidden">
+                        <div class="card-title" style="margin-top:.5rem;">⚡ Optimization Suggestions</div>
+                        <ul class="tip-list" id="tipList"></ul>
+                    </div>
+                </div>
+
+                <!-- Error -->
+                <div class="error-box hidden" id="errorBox" style="margin-top:1.5rem;"></div>
+
+                <!-- Results Table -->
+                <div class="card" id="tableCard" style="margin-top:1.5rem;">
+                    <div class="card-title">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                        Results
+                        <span id="rowCountBadge" class="badge" style="margin-left:auto;font-size:.78rem;"></span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="resultsTable">
+                            <thead id="tableHead"></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Error-only area -->
+            <div class="error-box hidden" id="topErrorBox" style="margin-top:1.5rem;"></div>
+        </div>
+
+        <!-- Right: History Sidebar -->
+        <div>
+            <div class="card">
+                <div class="card-title">
+                    🕐 Recent Queries
+                    <a href="/history/" style="margin-left:auto;font-size:.8rem;color:var(--primary);text-decoration:none;font-weight:400;">View all →</a>
+                </div>
+                {% if history %}
+                    {% for entry in history %}
+                    <div class="history-item" onclick="setQ('{{ entry.question|escapejs }}')">
+                        <div class="history-q">{{ entry.question|truncatechars:45 }}</div>
+                        <div class="history-meta">
+                            {{ entry.created_at|date:"M d, H:i" }} · {{ entry.row_count }} rows
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="color:var(--text-muted);font-size:.85rem;">No queries yet. Ask something!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentHistoryId = null;
+    let currentSQL = '';
+
+    // ── Theme ──
+    function toggleTheme() {
+        const html = document.documentElement;
+        const isDark = html.getAttribute('data-theme') === 'dark';
+        html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        document.getElementById('themeToggle').textContent = isDark ? '🌙 Dark' : '☀️ Light';
+        localStorage.setItem('theme', isDark ? 'light' : 'dark');
+    }
+    (function() {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.getElementById('themeToggle').textContent = '☀️ Light';
+        }
+    })();
+
+    // ── Helpers ──
+    function setQ(q) {
+        document.getElementById('questionInput').value = q;
+        document.getElementById('questionInput').focus();
+    }
+
+    function setLoading(on) {
+        const btn = document.getElementById('generateBtn');
+        document.getElementById('btnText').textContent = on ? 'Generating...' : 'Generate SQL';
+        document.getElementById('btnSpinner').classList.toggle('hidden', !on);
+        btn.disabled = on;
+    }
+
+    function show(id) { document.getElementById(id).classList.remove('hidden'); }
+    function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function getDifficulty(sql) {
+        const up = sql.toUpperCase();
+        const joins = (up.match(/\bJOIN\b/g) || []).length;
+        const hasSub = up.includes('SELECT') && up.indexOf('SELECT', 1) > 0;
+        const hasGroup = up.includes('GROUP BY');
+        const score = joins * 2 + (hasSub ? 3 : 0) + (hasGroup ? 1 : 0);
+        if (score >= 5) return ['hard', '🔴 Hard'];
+        if (score >= 2) return ['medium', '🟡 Medium'];
+        return ['easy', '🟢 Easy'];
+    }
+
+    // ── Main: Generate ──
+    async function generateSQL() {
+        const question = document.getElementById('questionInput').value.trim();
+        if (!question) { alert('Please enter a question.'); return; }
+
+        setLoading(true);
+        hide('resultsArea');
+        hide('topErrorBox');
+        hide('explanationBox');
+        hide('optimizationBox');
+
+        try {
+            const res = await fetch('/api/generate/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: JSON.stringify({ question })
+            });
+            const data = await res.json();
+
+            if (!res.ok || data.error) {
+                document.getElementById('topErrorBox').textContent = '❌ ' + (data.error || 'Unknown error');
+                show('topErrorBox');
+                return;
+            }
+
+            currentSQL = data.sql;
+            currentHistoryId = data.history_id;
+
+            // SQL box
+            document.getElementById('sqlBox').textContent = data.sql;
+
+            // Difficulty
+            const [diffKey, diffLabel] = getDifficulty(data.sql);
+            document.getElementById('difficultyBadge').innerHTML =
+                `<span class="difficulty diff-${diffKey}">${diffLabel}</span>`;
+
+            // Meta
+            document.getElementById('metaRow').innerHTML = `
+                <span class="badge"><span class="dot dot-green"></span> ${data.row_count} rows</span>
+                <span class="badge"><span class="dot dot-yellow"></span> ${data.execution_time}s</span>
+            `;
+            document.getElementById('rowCountBadge').innerHTML =
+                `<span class="dot dot-green"></span> ${data.row_count} row${data.row_count !== 1 ? 's' : ''}`;
+
+            // Table
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+            thead.innerHTML = '<tr>' + data.columns.map(c => `<th>${c}</th>`).join('') + '</tr>';
+            tbody.innerHTML = data.rows.map(row =>
+                '<tr>' + row.map(val =>
+                    val === 'NULL'
+                        ? `<td><span class="null-val">NULL</span></td>`
+                        : `<td>${escHtml(val)}</td>`
+                ).join('') + '</tr>'
+            ).join('');
+
+            show('resultsArea');
+
+        } catch (err) {
+            document.getElementById('topErrorBox').textContent = '❌ Network error: ' + err.message;
+            show('topErrorBox');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    // ── Explain ──
+    async function explainSQL() {
+        if (!currentSQL) return;
+        const box = document.getElementById('explanationBox');
+        box.textContent = '⏳ Generating explanation...';
+        show('explanationBox');
+
+        try {
+            const res = await fetch('/api/explain/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: JSON.stringify({ sql: currentSQL })
+            });
+            const data = await res.json();
+            box.innerHTML = data.explanation
+                ? `<strong>💡 Plain English:</strong> ${escHtml(data.explanation)}`
+                : '⚠️ Could not generate explanation.';
+        } catch {
+            box.textContent = '❌ Failed to explain SQL.';
+        }
+    }
+
+    // ── Optimize ──
+    async function optimizeSQL() {
+        if (!currentSQL) return;
+        const box = document.getElementById('optimizationBox');
+        const list = document.getElementById('tipList');
+        list.innerHTML = '<li><span class="icon">⏳</span> Loading suggestions...</li>';
+        show('optimizationBox');
+
+        try {
+            const res = await fetch('/api/optimize/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                body: JSON.stringify({ sql: currentSQL })
+            });
+            const data = await res.json();
+            if (data.suggestions && data.suggestions.length) {
+                list.innerHTML = data.suggestions.map(s =>
+                    `<li><span class="icon">💡</span>${escHtml(s)}</li>`
+                ).join('');
+            } else {
+                list.innerHTML = '<li><span class="icon">✅</span> Query looks well-optimized!</li>';
+            }
+        } catch {
+            list.innerHTML = '<li>❌ Failed to get suggestions.</li>';
+        }
+    }
+
+    // ── Copy SQL ──
+    function copySql() {
+        if (!currentSQL) return;
+        navigator.clipboard.writeText(currentSQL).then(() => {
+            const btn = event.target;
+            btn.textContent = '✅ Copied!';
+            setTimeout(() => btn.textContent = '📋 Copy SQL', 2000);
+        });
+    }
+
+    // ── Export CSV ──
+    function exportCSV() {
+        if (!currentHistoryId) return;
+        window.location.href = `/export/${currentHistoryId}/`;
+    }
+
+    // ── Schema Viewer ──
+    async function openSchema() {
+        document.getElementById('schemaModal').classList.add('open');
+        const content = document.getElementById('schemaContent');
+        content.innerHTML = '<p>Loading schema from database...</p>';
+
+        try {
+            const res = await fetch('/api/schema/');
+            const data = await res.json();
+            if (!data.success) { content.innerHTML = `<p>Error: ${data.error}</p>`; return; }
+
+            let html = '';
+            for (const [table, cols] of Object.entries(data.schema)) {
+                html += `<div style="margin-bottom:1.5rem;">
+                    <div style="font-weight:700;font-size:1rem;margin-bottom:.5rem;color:var(--primary);">📋 ${table}</div>
+                    <table style="width:100%;border-collapse:collapse;font-size:.85rem;">
+                        <thead><tr style="background:var(--surface2);">
+                            <th style="padding:.4rem .75rem;text-align:left;border:1px solid var(--border);">Column</th>
+                            <th style="padding:.4rem .75rem;text-align:left;border:1px solid var(--border);">Type</th>
+                            <th style="padding:.4rem .75rem;text-align:left;border:1px solid var(--border);">Null</th>
+                            <th style="padding:.4rem .75rem;text-align:left;border:1px solid var(--border);">Key</th>
+                        </tr></thead><tbody>`;
+                for (const col of cols) {
+                    html += `<tr>
+                        <td style="padding:.35rem .75rem;border:1px solid var(--border);">${col.Field}</td>
+                        <td style="padding:.35rem .75rem;border:1px solid var(--border);color:var(--text-muted);">${col.Type}</td>
+                        <td style="padding:.35rem .75rem;border:1px solid var(--border);">${col.Null}</td>
+                        <td style="padding:.35rem .75rem;border:1px solid var(--border);">${col.Key || ''}</td>
+                    </tr>`;
+                }
+                html += '</tbody></table></div>';
+            }
+            content.innerHTML = html;
+        } catch (e) {
+            content.innerHTML = `<p>Failed to load schema: ${e.message}</p>`;
+        }
+    }
+
+    function closeSchema() {
+        document.getElementById('schemaModal').classList.remove('open');
+    }
+
+    // ── Voice Input ──
+    function startVoice() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            alert('Voice input is not supported in your browser. Try Chrome.');
+            return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SR();
+        recognition.lang = 'en-IN';
+        recognition.interimResults = false;
+
+        const btn = document.getElementById('voiceBtn');
+        btn.classList.add('listening');
+        btn.title = 'Listening...';
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            document.getElementById('questionInput').value = transcript;
+        };
+        recognition.onend = () => {
+            btn.classList.remove('listening');
+            btn.title = 'Voice Input';
+        };
+        recognition.onerror = () => {
+            btn.classList.remove('listening');
+            btn.title = 'Voice Input';
+        };
+        recognition.start();
+    }
+
+    // ── Utilities ──
+    function escHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function getCookie(name) {
+        const val = document.cookie.split(';').find(c => c.trim().startsWith(name + '='));
+        return val ? decodeURIComponent(val.trim().split('=')[1]) : '';
+    }
+</script>
+</body>
+</html>
